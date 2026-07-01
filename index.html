@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fudster — turns your words into a right dog's breakfast</title>
+<meta name="description" content="Type up to 200 words. Fudster spits 'em back with a proper negative, relaxed Aussie slang whinge.">
+<style>
+  :root{
+    --bg:#0f1115; --panel:#181b22; --panel2:#20242d;
+    --ink:#eef0f4; --muted:#9aa3b2; --line:#2c313c;
+    --accent:#ffb400; --accent2:#ff5c5c; --ok:#3ddc84;
+    --radius:16px; --font:'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1200px 600px at 70% -10%,#232838 0,var(--bg) 55%);
+    color:var(--ink);font-family:var(--font);line-height:1.5;min-height:100vh}
+  .wrap{max-width:760px;margin:0 auto;padding:32px 20px 64px}
+  header{text-align:center;margin-bottom:24px}
+  .logo{font-size:44px;font-weight:800;letter-spacing:-1px;margin:0}
+  .logo span{color:var(--accent)}
+  .tag{color:var(--muted);margin:6px 0 0;font-size:15px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:20px;margin-bottom:18px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+  label{display:block;font-weight:600;margin-bottom:8px;font-size:14px}
+  textarea{width:100%;min-height:150px;resize:vertical;background:var(--panel2);
+    color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:14px;
+    font-size:16px;font-family:inherit;outline:none}
+  textarea:focus{border-color:var(--accent)}
+  .meta{display:flex;justify-content:space-between;align-items:center;margin-top:10px;
+    font-size:13px;color:var(--muted)}
+  .count.over{color:var(--accent2);font-weight:700}
+  .row{display:flex;gap:12px;flex-wrap:wrap;margin-top:16px}
+  button{cursor:pointer;border:none;border-radius:12px;padding:13px 20px;font-size:15px;
+    font-weight:700;font-family:inherit;transition:transform .05s ease,filter .15s ease}
+  button:active{transform:translateY(1px)}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .btn-primary{background:linear-gradient(180deg,var(--accent),#e59f00);color:#231a00}
+  .btn-primary:hover:not(:disabled){filter:brightness(1.06)}
+  .btn-ghost{background:var(--panel2);color:var(--ink);border:1px solid var(--line)}
+  .out{white-space:pre-wrap;font-size:17px;background:var(--panel2);
+    border:1px dashed var(--line);border-radius:12px;padding:16px;min-height:60px}
+  .out.empty{color:var(--muted);font-style:italic}
+  .out-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+  .out-head h2{margin:0;font-size:18px}
+  .share{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+  .share input{flex:1;min-width:200px;background:var(--panel2);border:1px solid var(--line);
+    color:var(--muted);border-radius:10px;padding:10px 12px;font-size:13px}
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);
+    background:var(--ok);color:#04331a;font-weight:700;padding:11px 18px;border-radius:10px;
+    opacity:0;pointer-events:none;transition:.25s}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  footer{text-align:center;color:var(--muted);font-size:12px;margin-top:8px}
+  a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 class="logo">Fud<span>ster</span></h1>
+    <p class="tag">Chuck in up to 200 words. Get 'em back as a proper negative, relaxed Aussie whinge. 🦘</p>
+  </header>
+
+  <div class="card">
+    <label for="input">Your words (she'll cop a flogging)</label>
+    <textarea id="input" placeholder="Type whatever you reckon, mate..."></textarea>
+    <div class="meta">
+      <span class="count" id="count">0 / 200 words</span>
+      <span id="hint">Keep it under 200, ay.</span>
+    </div>
+    <div class="row">
+      <button class="btn-primary" id="go">Fudster it →</button>
+      <button class="btn-ghost" id="clear">Clear</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="out-head">
+      <h2>The verdict</h2>
+      <button class="btn-ghost" id="copyOut" style="padding:8px 14px;font-size:13px">Copy</button>
+    </div>
+    <div class="out empty" id="output">Nothing yet, ya drongo. Type somethin' and hit the button.</div>
+  </div>
+
+  <div class="card">
+    <label>Share Fudster with your mates</label>
+    <div class="share">
+      <input id="shareUrl" readonly>
+      <button class="btn-primary" id="copyLink" style="padding:11px 16px;font-size:14px">Copy link</button>
+    </div>
+    <footer>Share the app so your mates can whinge too. Add <code>?t=yourtext</code> and it'll pre-load a spray.</footer>
+  </div>
+</div>
+
+<div class="toast" id="toast">Copied, legend!</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---- Negative Aussie slang engine -------------------------------------
+  // Word-level swaps: positive/neutral -> negative Aussie flavour.
+  const WORD_SWAPS = {
+    "good":"rubbish","great":"a load of cobblers","amazing":"bloody ordinary",
+    "awesome":"average at best","excellent":"pretty rank","nice":"naff",
+    "beautiful":"a bit of an eyesore","wonderful":"woeful","perfect":"a shambles",
+    "happy":"filthy about it","love":"can't stand","like":"can't be bothered with",
+    "best":"worst","fantastic":"flamin' hopeless","brilliant":"cactus",
+    "cool":"cooked","fun":"a chore","easy":"a right pain","win":"flop",
+    "winner":"battler","success":"stuff-up","successful":"cooked",
+    "friend":"mate who owes ya money","friends":"so-called mates",
+    "yes":"nah","sure":"yeah nah","okay":"barely holdin' up","ok":"barely holdin' up",
+    "beautifully":"badly","delicious":"dog's dinner","tasty":"a bit iffy",
+    "smart":"thick as a brick","clever":"not the sharpest tool","strong":"weak as",
+    "fast":"slow as a wet week","new":"clapped out","fresh":"stale",
+    "clean":"filthy","warm":"freezing","sunny":"pissin' down","bright":"grim",
+    "lucky":"cursed","rich":"skint","hope":"dread","hopeful":"grim about it",
+    "thanks":"no thanks","thank":"blame","please":"whatever","sorry":"not sorry"
+  };
+
+  // Random negative Aussie interjections sprinkled between sentences.
+  const GARNISH = [
+    "Bloody hell.","What a shocker.","Fair dinkum shambles.","Bit ordinary that.",
+    "She's cooked, mate.","Chuck a sickie, honestly.","Not flash at all.",
+    "Dog of a thing.","Gone to the pack.","Rack off.","Streuth, what a mess.",
+    "Reckon it's stuffed.","Couldn't organise a chook raffle.","Bloody typical.",
+    "Flat out like a lizard drinkin' — and still rubbish."
+  ];
+
+  // Openers to set the whinge tone.
+  const OPENERS = [
+    "Yeah, look, gonna be straight with ya —","Mate, I hate to break it to ya, but",
+    "Onya for tryin', but honestly","Look, no offence, but","Struth, where do I start —",
+    "Not being funny, but"
+  ];
+
+  function pick(arr, seed){ return arr[Math.abs(seed) % arr.length]; }
+
+  // Simple deterministic-ish seed from text so same input = same spray.
+  function hash(str){
+    let h = 0;
+    for(let i=0;i<str.length;i++){ h = (h*31 + str.charCodeAt(i))|0; }
+    return h;
+  }
+
+  function fudster(text){
+    const seed = hash(text);
+    // 1) word-level swaps (case-insensitive, keep basic capitalisation)
+    let out = text.replace(/[A-Za-z']+/g, function(tok){
+      const low = tok.toLowerCase();
+      if(WORD_SWAPS[low]){
+        const rep = WORD_SWAPS[low];
+        // Preserve leading capital.
+        if(tok[0] === tok[0].toUpperCase()){
+          return rep.charAt(0).toUpperCase() + rep.slice(1);
+        }
+        return rep;
+      }
+      return tok;
+    });
+
+    // 2) split into sentences and garnish each one.
+    const sentences = out.split(/(?<=[.!?])\s+/).filter(Boolean);
+    const rebuilt = sentences.map(function(s, i){
+      let seg = s.trim();
+      if(!/[.!?]$/.test(seg)) seg += ".";
+      // every other sentence cops a garnish
+      if(i % 2 === 1 || sentences.length === 1){
+        seg += " " + pick(GARNISH, seed + i);
+      }
+      return seg;
+    }).join(" ");
+
+    // 3) wrap with an opener + a closing sign-off.
+    const opener = pick(OPENERS, seed);
+    const closer = " Anyway, that's me two bob's worth. It's rooted, mate.";
+    return opener + " " + rebuilt + closer;
+  }
+
+  // ---- Word counting -----------------------------------------------------
+  function countWords(text){
+    const t = text.trim();
+    if(!t) return 0;
+    return t.split(/\s+/).length;
+  }
+
+  // ---- DOM ---------------------------------------------------------------
+  const input = document.getElementById("input");
+  const countEl = document.getElementById("count");
+  const hintEl = document.getElementById("hint");
+  const goBtn = document.getElementById("go");
+  const clearBtn = document.getElementById("clear");
+  const output = document.getElementById("output");
+  const copyOut = document.getElementById("copyOut");
+  const shareUrl = document.getElementById("shareUrl");
+  const copyLink = document.getElementById("copyLink");
+  const toast = document.getElementById("toast");
+  const MAX = 200;
+
+  function updateCount(){
+    const n = countWords(input.value);
+    countEl.textContent = n + " / " + MAX + " words";
+    const over = n > MAX;
+    countEl.classList.toggle("over", over);
+    goBtn.disabled = over || n === 0;
+    hintEl.textContent = over ? ("Whoa — " + (n-MAX) + " too many, trim it back.") : "Keep it under 200, ay.";
+  }
+
+  function run(){
+    const n = countWords(input.value);
+    if(n === 0 || n > MAX) return;
+    const result = fudster(input.value);
+    output.textContent = result;
+    output.classList.remove("empty");
+  }
+
+  function showToast(msg){
+    toast.textContent = msg;
+    toast.classList.add("show");
+    setTimeout(function(){ toast.classList.remove("show"); }, 1600);
+  }
+
+  function copy(text, msg){
+    navigator.clipboard.writeText(text).then(function(){ showToast(msg); },
+      function(){
+        // fallback
+        const ta = document.createElement("textarea");
+        ta.value = text; document.body.appendChild(ta); ta.select();
+        try{ document.execCommand("copy"); showToast(msg); }catch(e){}
+        document.body.removeChild(ta);
+      });
+  }
+
+  input.addEventListener("input", updateCount);
+  goBtn.addEventListener("click", run);
+  clearBtn.addEventListener("click", function(){
+    input.value = ""; updateCount();
+    output.textContent = "Nothing yet, ya drongo. Type somethin' and hit the button.";
+    output.classList.add("empty");
+    input.focus();
+  });
+  copyOut.addEventListener("click", function(){
+    if(output.classList.contains("empty")){ showToast("Nothin' to copy yet!"); return; }
+    copy(output.textContent, "Verdict copied!");
+  });
+  copyLink.addEventListener("click", function(){ copy(shareUrl.value, "Copied, legend!"); });
+
+  // ---- Share link + pre-load from ?t= ------------------------------------
+  const baseUrl = location.origin + location.pathname;
+  shareUrl.value = baseUrl;
+
+  const params = new URLSearchParams(location.search);
+  const pre = params.get("t");
+  if(pre){
+    input.value = pre.slice(0, 2000);
+    updateCount();
+    run();
+  }
+  updateCount();
+})();
+</script>
+</body>
+</html>
